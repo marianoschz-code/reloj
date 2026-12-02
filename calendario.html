@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Calendario</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --text: #161616;
+    --muted: #8a8a8a;
+    --today-bg: #161616;
+    --today-text: #ffffff;
+    --u: clamp(11px, min(4.2vw, 5vh), 24px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #e6e6e6;
+      --muted: #8a8a8a;
+      --today-bg: #ececec;
+      --today-text: #161616;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: transparent;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--u);
+    color: var(--text);
+  }
+  .cal { width: min(100%, calc(var(--u) * 18)); padding: 0 calc(var(--u) * 0.4); }
+  .mes {
+    font-weight: 800;
+    font-size: 1.15em;
+    letter-spacing: .01em;
+    text-transform: uppercase;
+    margin: 0 0 .7em .55em;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    row-gap: .35em;
+    text-align: center;
+  }
+  .dow {
+    font-weight: 600;
+    font-size: .85em;
+    color: var(--muted);
+    padding-bottom: .4em;
+  }
+  .d {
+    display: grid;
+    place-items: center;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .d span {
+    width: 2em;
+    height: 2em;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+  }
+  .d.hoy span {
+    background: var(--today-bg);
+    color: var(--today-text);
+    font-weight: 800;
+  }
+</style>
+</head>
+<body>
+  <div class="cal">
+    <div class="mes" id="mes"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+<script>
+  const TZ = "America/Argentina/Buenos_Aires";
+  const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const DIAS = ["L","M","M","J","V","S","D"]; // semana de lunes a domingo
+
+  function hoyAR() {
+    const p = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" })
+      .format(new Date()).split("-").map(Number);
+    return { y: p[0], m: p[1] - 1, d: p[2] };
+  }
+
+  let ultimo = "";
+  function render() {
+    const h = hoyAR();
+    const clave = `${h.y}-${h.m}-${h.d}`;
+    if (clave === ultimo) return;
+    ultimo = clave;
+
+    document.getElementById("mes").textContent = MESES[h.m];
+    const grid = document.getElementById("grid");
+    let html = DIAS.map(x => `<div class="dow">${x}</div>`).join("");
+    const primero = (new Date(Date.UTC(h.y, h.m, 1)).getUTCDay() + 6) % 7; // 0 = lunes
+    const total = new Date(Date.UTC(h.y, h.m + 1, 0)).getUTCDate();
+    for (let i = 0; i < primero; i++) html += `<div></div>`;
+    for (let d = 1; d <= total; d++) {
+      html += `<div class="d${d === h.d ? " hoy" : ""}"><span>${d}</span></div>`;
+    }
+    grid.innerHTML = html;
+  }
+  render();
+  setInterval(render, 60 * 1000);
+</script>
+</body>
+</html>
