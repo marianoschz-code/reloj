@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reloj</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --card: #161616;
+    --card-hi: #1f1f1f;
+    --digit: #f5f5f5;
+    --muted: #8a8a8a;
+    --size: min(36vw, 62vh);
+    --radius: calc(var(--size) * 0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: transparent;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--size) * 0.14);
+  }
+  .clock { display: flex; gap: calc(var(--size) * 0.08); }
+
+  .card {
+    position: relative;
+    width: var(--size);
+    height: var(--size);
+    perspective: calc(var(--size) * 4);
+    border-radius: var(--radius);
+    box-shadow: 0 calc(var(--size) * 0.04) calc(var(--size) * 0.1) rgba(0,0,0,.18);
+  }
+  .half, .flap {
+    position: absolute;
+    left: 0; right: 0;
+    height: 50%;
+    overflow: hidden;
+    background: var(--card);
+  }
+  .half.top, .flap.top {
+    top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--card-hi);
+  }
+  .half.bottom, .flap.bottom {
+    bottom: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  .half span, .flap span {
+    position: absolute;
+    left: 0; right: 0;
+    height: 200%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: calc(var(--size) * 0.62);
+    letter-spacing: -0.04em;
+    color: var(--digit);
+    font-variant-numeric: tabular-nums;
+  }
+  .top span { top: 0; }
+  .bottom span { bottom: 0; }
+
+  /* línea divisoria */
+  .card::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 50%;
+    height: max(1px, calc(var(--size) * 0.012));
+    transform: translateY(-50%);
+    background: rgba(0,0,0,.55);
+    z-index: 5;
+  }
+
+  .flap { z-index: 3; backface-visibility: hidden; }
+  .flap.top { transform-origin: bottom; }
+  .flap.bottom { transform-origin: top; transform: rotateX(90deg); }
+  .flipping .flap.top { animation: downTop .3s ease-in forwards; }
+  .flipping .flap.bottom { animation: downBottom .3s .3s ease-out forwards; }
+  @keyframes downTop { to { transform: rotateX(-90deg); } }
+  @keyframes downBottom { to { transform: rotateX(0deg); } }
+
+  .ampm {
+    position: absolute;
+    top: calc(var(--size) * 0.08);
+    left: calc(var(--size) * 0.1);
+    font-size: calc(var(--size) * 0.11);
+    font-weight: 700;
+    letter-spacing: .04em;
+    color: rgba(255,255,255,.45);
+    z-index: 6;
+  }
+
+  .date {
+    font-size: calc(var(--size) * 0.13);
+    font-weight: 500;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.25;
+  }
+  .date::first-letter { text-transform: uppercase; }
+</style>
+</head>
+<body>
+  <div class="clock">
+    <div class="card" id="h"><div class="ampm" id="ampm">AM</div></div>
+    <div class="card" id="m"></div>
+  </div>
+  <div class="date" id="date"></div>
+
+<script>
+  const TZ = "America/Argentina/Buenos_Aires";
+
+  function build(card, value) {
+    card.insertAdjacentHTML("beforeend",
+      `<div class="half top"><span>${value}</span></div>
+       <div class="half bottom"><span>${value}</span></div>`);
+    card.dataset.value = value;
+  }
+
+  function flip(card, next) {
+    const prev = card.dataset.value;
+    if (prev === next) return;
+    card.querySelectorAll(".flap").forEach(f => f.remove());
+    const top = card.querySelector(".half.top span");
+    const bottom = card.querySelector(".half.bottom span");
+    top.textContent = next;               // detrás de la tapa que cae
+    card.insertAdjacentHTML("beforeend",
+      `<div class="flap top"><span>${prev}</span></div>
+       <div class="flap bottom"><span>${next}</span></div>`);
+    card.classList.remove("flipping");
+    void card.offsetWidth;
+    card.classList.add("flipping");
+    setTimeout(() => {
+      bottom.textContent = next;
+      card.classList.remove("flipping");
+      card.querySelectorAll(".flap").forEach(f => f.remove());
+    }, 650);
+    card.dataset.value = next;
+  }
+
+  function parts() {
+    const now = new Date();
+    const t = new Intl.DateTimeFormat("en-US", {
+      timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true
+    }).formatToParts(now);
+    const get = k => t.find(p => p.type === k).value;
+    const date = new Intl.DateTimeFormat("es-AR", {
+      timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric"
+    }).format(now);
+    return {
+      h: get("hour").padStart(2, "0"),
+      m: get("minute"),
+      ampm: get("dayPeriod").toUpperCase(),
+      date
+    };
+  }
+
+  const H = document.getElementById("h");
+  const M = document.getElementById("m");
+  const first = parts();
+  build(H, first.h);
+  build(M, first.m);
+
+  function tick() {
+    const p = parts();
+    flip(H, p.h);
+    flip(M, p.m);
+    document.getElementById("ampm").textContent = p.ampm;
+    document.getElementById("date").textContent = p.date;
+  }
+  tick();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>
