@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Contador de plazos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --text: #161616;
+    --muted: #8a8a8a;
+    --soft: #b8b8b8;
+    --line: rgba(0,0,0,.08);
+    --input: #f3f3f3;
+    --fer-bg: #fde6cf;
+    --fer-text: #b0601c;
+    --feria-bg: #fdf2e7;
+    --plazo-bg: #ececec;
+    --vence-bg: #161616;
+    --vence-text: #ffffff;
+    --gracia-bg: #ef6a3a;
+    --gracia-text: #ffffff;
+    --u: clamp(11px, 5.6vw, 15px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #e6e6e6;
+      --muted: #8f8f8f;
+      --soft: #5f5f5f;
+      --line: rgba(255,255,255,.1);
+      --input: rgba(255,255,255,.07);
+      --fer-bg: rgba(240,140,60,.24);
+      --fer-text: #f4b27a;
+      --feria-bg: rgba(240,140,60,.10);
+      --plazo-bg: rgba(255,255,255,.10);
+      --vence-bg: #ececec;
+      --vence-text: #161616;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: transparent;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--text);
+    font-size: var(--u);
+  }
+  body { display: flex; justify-content: center; padding: .8em .2em; }
+  .wrap { width: 100%; max-width: 30em; display: flex; flex-direction: column; gap: 1.1em; }
+
+  /* Formulario */
+  .form { display: grid; grid-template-columns: 1fr; gap: .7em; }
+  @media (min-width: 330px) { .form { grid-template-columns: 1fr auto; gap: .6em 1em; align-items: end; } }
+  .campo { display: flex; flex-direction: column; gap: .35em; }
+  .campo label { font-size: .78em; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  input[type=date] {
+    font: inherit; color: var(--text);
+    background: var(--input); border: 0; border-radius: .6em;
+    padding: .5em .7em; width: 100%; min-height: 2.4em;
+  }
+  .stepper { display: flex; align-items: center; background: var(--input); border-radius: .6em; height: 2.4em; }
+  .stepper button {
+    font: inherit; font-size: 1.15em; color: var(--text);
+    border: 0; background: transparent; width: 1.9em; height: 100%; cursor: pointer; border-radius: .5em;
+  }
+  .stepper button:hover { background: var(--line); }
+  .stepper input {
+    font: inherit; font-weight: 600; color: var(--text);
+    width: 2.4em; text-align: center; border: 0; background: transparent;
+    -moz-appearance: textfield;
+  }
+  .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  /* Calendario */
+  .cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: .6em; }
+  .mes { font-weight: 800; font-size: 1.1em; text-transform: uppercase; letter-spacing: .01em; }
+  .mes small { font-weight: 500; color: var(--muted); margin-left: .35em; font-size: .85em; }
+  .nav button {
+    font: inherit; color: var(--muted); background: transparent; border: 0;
+    width: 1.9em; height: 1.9em; border-radius: 50%; cursor: pointer; font-size: 1.05em;
+  }
+  .nav button:hover { background: var(--line); color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: .3em; text-align: center; }
+  .dow { font-size: .8em; font-weight: 600; color: var(--muted); padding-bottom: .35em; }
+  .d {
+    font: inherit; font-weight: 500; color: var(--text);
+    background: transparent; border: 0; cursor: pointer;
+    display: grid; place-items: center; padding: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .d span {
+    width: 2em; height: 2em; display: grid; place-items: center;
+    border-radius: 50%; position: relative; transition: background-color .15s;
+  }
+  .d:hover span { background: var(--line); }
+  .d.finde span { color: var(--soft); }
+  .d.feria span { background: var(--feria-bg); color: var(--fer-text); border-radius: .55em; }
+  .d.fer span { background: var(--fer-bg); color: var(--fer-text); border-radius: .55em; font-weight: 600; }
+  .d.plazo span { background: var(--plazo-bg); border-radius: .55em; }
+  .d.notif span { box-shadow: inset 0 0 0 2px var(--text); }
+  .d.vence span { background: var(--vence-bg); color: var(--vence-text); font-weight: 800; border-radius: 50%; }
+  .d.gracia span { background: var(--gracia-bg); color: var(--gracia-text); font-weight: 800; border-radius: 50%; }
+  .d.hoy span::after {
+    content: ""; position: absolute; bottom: .18em; left: 50%; transform: translateX(-50%);
+    width: .28em; height: .28em; border-radius: 50%; background: currentColor; opacity: .7;
+  }
+  .modo .d span { outline: 1px dashed var(--soft); outline-offset: -2px; }
+
+  /* Resultado */
+  .res { display: flex; flex-direction: column; gap: .35em; min-height: 3.6em; }
+  .res .vence { font-size: 1.05em; font-weight: 700; cursor: pointer; }
+  .res .vence b { font-weight: 800; }
+  .res .gracia { color: var(--gracia-bg); font-weight: 600; font-size: .92em; cursor: pointer; }
+  .res .estado { color: var(--muted); font-size: .85em; }
+  .res .ayuda { color: var(--muted); font-size: .9em; }
+
+  /* Pie */
+  .pie { display: flex; flex-direction: column; align-items: stretch; gap: .7em; }
+  .leyenda { display: grid; grid-template-columns: 1fr 1fr; gap: .35em .6em; font-size: .74em; color: var(--muted); }
+  .leyenda i { display: inline-block; width: .8em; height: .8em; border-radius: .25em; margin-right: .35em; vertical-align: -.08em; }
+  .btn-modo {
+    font: inherit; font-size: .78em; font-weight: 600; color: var(--muted);
+    background: var(--input); border: 0; border-radius: 2em; padding: .45em .9em; cursor: pointer;
+  }
+  .btn-modo.on { background: var(--text); color: var(--vence-text); }
+  .aviso { font-size: .78em; color: var(--muted); min-height: 1.2em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="form">
+    <div class="campo">
+      <label for="notif">¿Cuándo te notificaron?</label>
+      <input type="date" id="notif">
+    </div>
+    <div class="campo">
+      <label for="dias">Días hábiles</label>
+      <div class="stepper">
+        <button type="button" id="menos" aria-label="Restar un día">−</button>
+        <input type="number" id="dias" min="1" max="365" value="5" inputmode="numeric">
+        <button type="button" id="mas" aria-label="Sumar un día">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="cab">
+      <div class="mes" id="mes"></div>
+      <div class="nav">
+        <button type="button" id="prev" aria-label="Mes anterior">‹</button>
+        <button type="button" id="next" aria-label="Mes siguiente">›</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="res" id="res"></div>
+
+  <div class="pie">
+    <div class="leyenda">
+      <span><i style="background:var(--fer-bg)"></i>Feriado / inhábil</span>
+      <span><i style="background:var(--feria-bg)"></i>Feria judicial</span>
+      <span><i style="background:var(--vence-bg)"></i>Vence</span>
+      <span><i style="background:var(--gracia-bg)"></i>Gracia</span>
+    </div>
+    <button type="button" class="btn-modo" id="modo">Marcar inhábil</button>
+  </div>
+  <div class="aviso" id="aviso"></div>
+
+</div>
+
+<script>
+  const TZ = "America/Argentina/Buenos_Aires";
+  const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const DIAS_SEM = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+
+  // Feriados nacionales (respaldo si no hay conexión). Se actualizan solos desde api.argentinadatos.com
+  const BASE = {
+    2026: [["2026-01-01","Año nuevo"],["2026-02-16","Carnaval"],["2026-02-17","Carnaval"],["2026-03-23","Puente turístico"],["2026-03-24","Día de la Memoria"],["2026-04-02","Malvinas"],["2026-04-03","Viernes Santo"],["2026-05-01","Día del Trabajador"],["2026-05-25","Revolución de Mayo"],["2026-06-15","Paso a la Inmortalidad de Güemes"],["2026-06-20","Día de la Bandera"],["2026-07-09","Día de la Independencia"],["2026-07-10","Puente turístico"],["2026-08-17","San Martín"],["2026-10-12","Diversidad Cultural"],["2026-11-09","Visita del papa León XIV"],["2026-11-23","Soberanía Nacional"],["2026-12-07","Puente turístico"],["2026-12-08","Inmaculada Concepción"],["2026-12-25","Navidad"]],
+    2027: [["2027-01-01","Año nuevo"],["2027-02-08","Carnaval"],["2027-02-09","Carnaval"],["2027-03-24","Día de la Memoria"],["2027-03-26","Viernes Santo"],["2027-04-02","Malvinas"],["2027-05-01","Día del Trabajador"],["2027-05-25","Revolución de Mayo"],["2027-06-17","Paso a la Inmortalidad de Güemes"],["2027-06-20","Día de la Bandera"],["2027-07-09","Día de la Independencia"],["2027-08-17","San Martín"],["2027-10-12","Diversidad Cultural"],["2027-11-20","Soberanía Nacional"],["2027-12-08","Inmaculada Concepción"],["2027-12-25","Navidad"]]
+  };
+  // Ferias judiciales del Poder Judicial de Neuquén
+  const FERIAS = [
+    ["2026-01-02","2026-01-31","Feria judicial de verano"],
+    ["2026-07-13","2026-07-24","Feria judicial de invierno"],
+    ["2027-01-02","2027-01-31","Feria judicial de verano (a confirmar)"]
+  ];
+
+  const feriados = {};   // fecha -> nombre
+  const cargados = new Set();
+  function cargarBase(y) { (BASE[y] || []).forEach(([f, n]) => { if (!feriados[f]) feriados[f] = n; }); }
+  async function cargarAnio(y) {
+    if (cargados.has(y)) return;
+    cargados.add(y);
+    cargarBase(y);
+    try {
+      const r = await fetch(`https://api.argentinadatos.com/v1/feriados/${y}`);
+      if (!r.ok) return;
+      const lista = await r.json();
+      if (!Array.isArray(lista) || !lista.length) return;
+      Object.keys(feriados).filter(f => f.startsWith(y + "-")).forEach(f => delete feriados[f]);
+      lista.forEach(x => { feriados[x.fecha] = x.nombre; });
+      render();
+    } catch (e) { /* sin conexión: queda la lista de respaldo */ }
+  }
+
+  // Utilidades de fecha (todo en UTC para no mezclar husos)
+  const iso = d => d.toISOString().slice(0, 10);
+  const deIso = s => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const sumar = (d, n) => new Date(d.getTime() + n * 86400000);
+  function hoyIso() {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  }
+  const largo = s => { const d = deIso(s); return `${DIAS_SEM[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`; };
+
+  // Marcas manuales: "inhabil" o "habil" (para corregir un feriado que se movió)
+  let marcas = {};
+  try { marcas = JSON.parse(localStorage.getItem("plazos-marcas") || "{}"); } catch (e) {}
+  const guardarMarcas = () => { try { localStorage.setItem("plazos-marcas", JSON.stringify(marcas)); } catch (e) {} };
+
+  function feriaDe(s) { const f = FERIAS.find(([a, b]) => s >= a && s <= b); return f ? f[2] : null; }
+  function motivoInhabil(s) {
+    if (marcas[s] === "habil") return null;
+    if (marcas[s] === "inhabil") return "Marcado como inhábil";
+    const dow = deIso(s).getUTCDay();
+    if (dow === 0 || dow === 6) return "Fin de semana";
+    if (feriados[s]) return feriados[s];
+    const fe = feriaDe(s);
+    if (fe) return fe;
+    return null;
+  }
+  const habil = s => motivoInhabil(s) === null;
+  const sigHabil = s => { let d = deIso(s); do { d = sumar(d, 1); } while (!habil(iso(d))); return iso(d); };
+
+  function calcular(notif, n) {
+    const dias = [];
+    let s = notif;
+    while (dias.length < n) { s = sigHabil(s); dias.push(s); }
+    const vence = dias[dias.length - 1];
+    return { dias, vence, gracia: sigHabil(vence) };
+  }
+
+  // Estado
+  const $ = id => document.getElementById(id);
+  let st = { notif: null, dias: 5 };
+  try { st = Object.assign(st, JSON.parse(localStorage.getItem("plazos-estado") || "{}")); } catch (e) {}
+  const guardarEstado = () => { try { localStorage.setItem("plazos-estado", JSON.stringify(st)); } catch (e) {} };
+  const hoy = hoyIso();
+  let vista = deIso((st.notif || hoy).slice(0, 7) + "-01");
+  let modo = false;
+
+  function render() {
+    const y = vista.getUTCFullYear(), m = vista.getUTCMonth();
+    [y - 1, y, y + 1].forEach(cargarAnio);
+    $("mes").innerHTML = `${MESES[m]}<small>${y}</small>`;
+    $("notif").value = st.notif || "";
+    $("dias").value = st.dias;
+
+    const r = st.notif ? calcular(st.notif, st.dias) : null;
+    const enPlazo = new Set(r ? r.dias : []);
+
+    let html = ["L","M","M","J","V","S","D"].map(x => `<div class="dow">${x}</div>`).join("");
+    const primero = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7;
+    const total = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    for (let i = 0; i < primero; i++) html += "<div></div>";
+    for (let d = 1; d <= total; d++) {
+      const s = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const dow = deIso(s).getUTCDay();
+      const cls = ["d"];
+      const motivo = motivoInhabil(s);
+      if (dow === 0 || dow === 6) cls.push("finde");
+      if (marcas[s] === "inhabil" || (motivo && feriados[s] && marcas[s] !== "habil")) cls.push("fer");
+      else if (motivo && feriaDe(s) && dow !== 0 && dow !== 6) cls.push("feria");
+      if (enPlazo.has(s)) cls.push("plazo");
+      if (s === st.notif) cls.push("notif");
+      if (r && s === r.vence) cls.push("vence");
+      if (r && s === r.gracia) cls.push("gracia");
+      if (s === hoy) cls.push("hoy");
+      let titulo = motivo && motivo !== "Fin de semana" ? motivo : "";
+      if (r && s === r.vence) titulo = "Vence el plazo";
+      if (r && s === r.gracia) titulo = "Plazo de gracia (primeras 2 horas)";
+      if (s === st.notif) titulo = "Notificación";
+      html += `<button type="button" class="${cls.join(" ")}" data-f="${s}" title="${titulo}"><span>${d}</span></button>`;
+    }
+    $("grid").innerHTML = html;
+    $("grid").classList.toggle("modo", modo);
+
+    // Resultado
+    if (!r) {
+      $("res").innerHTML = `<div class="ayuda">Tocá en el calendario el día en que te notificaron, o elegí la fecha arriba.</div>`;
+    } else {
+      let estado;
+      const idx = r.dias.indexOf(hoy);
+      if (hoy <= st.notif) estado = `Empieza a correr el ${largo(r.dias[0])}`;
+      else if (idx >= 0) estado = `Hoy es el día hábil ${idx + 1} de ${st.dias} · ${st.dias - idx - 1 === 0 ? "vence hoy" : `quedan ${st.dias - idx - 1}`}`;
+      else if (hoy < r.dias[0]) estado = `Empieza a correr el ${largo(r.dias[0])}`;
+      else if (hoy === r.gracia) estado = "Hoy es el plazo de gracia";
+      else if (hoy > r.gracia) estado = "Plazo vencido";
+      else estado = `Quedan ${r.dias.filter(x => x > hoy).length} días hábiles`;
+      $("res").innerHTML =
+        `<div class="vence" data-ir="${r.vence}">Vence el <b>${largo(r.vence)}</b></div>
+         <div class="gracia" data-ir="${r.gracia}">Gracia: ${largo(r.gracia)} · primeras 2 horas</div>
+         <div class="estado">${estado}</div>`;
+    }
+    $("modo").classList.toggle("on", modo);
+    $("modo").textContent = modo ? "Listo" : "Marcar inhábil";
+    $("aviso").textContent = modo ? "Tocá un día para marcarlo o desmarcarlo como inhábil." : "";
+  }
+
+  // Eventos
+  $("grid").addEventListener("click", e => {
+    const b = e.target.closest(".d"); if (!b) return;
+    const s = b.dataset.f;
+    if (modo) {
+      const base = !!(feriados[s] || feriaDe(s));
+      if (marcas[s]) delete marcas[s];
+      else marcas[s] = base ? "habil" : "inhabil";
+      guardarMarcas();
+    } else {
+      st.notif = st.notif === s ? null : s;
+      guardarEstado();
+    }
+    render();
+  });
+  $("res").addEventListener("click", e => {
+    const t = e.target.closest("[data-ir]"); if (!t) return;
+    vista = deIso(t.dataset.ir.slice(0, 7) + "-01"); render();
+  });
+  $("notif").addEventListener("change", e => {
+    st.notif = e.target.value || null; guardarEstado();
+    if (st.notif) vista = deIso(st.notif.slice(0, 7) + "-01");
+    render();
+  });
+  const setDias = n => { st.dias = Math.max(1, Math.min(365, n || 1)); guardarEstado(); render(); };
+  $("dias").addEventListener("change", e => setDias(parseInt(e.target.value, 10)));
+  $("menos").addEventListener("click", () => setDias(st.dias - 1));
+  $("mas").addEventListener("click", () => setDias(st.dias + 1));
+  $("prev").addEventListener("click", () => { vista = new Date(Date.UTC(vista.getUTCFullYear(), vista.getUTCMonth() - 1, 1)); render(); });
+  $("next").addEventListener("click", () => { vista = new Date(Date.UTC(vista.getUTCFullYear(), vista.getUTCMonth() + 1, 1)); render(); });
+  $("modo").addEventListener("click", () => { modo = !modo; render(); });
+
+  render();
+</script>
+</body>
+</html>
