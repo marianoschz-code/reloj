@@ -12,7 +12,7 @@
     --card-hi: #1f1f1f;
     --digit: #f5f5f5;
     --muted: #8a8a8a;
-    --size: min(36vw, 62vh);
+    --size: min(45vw, 58vh);
     --radius: calc(var(--size) * 0.12);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -103,13 +103,17 @@
   }
 
   .date {
-    font-size: calc(var(--size) * 0.13);
+    font-size: max(11px, calc(var(--size) * 0.13));
+    padding: 0 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     font-weight: 500;
     color: var(--muted);
     text-align: center;
     line-height: 1.25;
   }
-  .date::first-letter { text-transform: uppercase; }
+  .date .dia { font-weight: 700; color: #5f5f5f; text-transform: capitalize; }
 </style>
 </head>
 <body>
@@ -117,7 +121,7 @@
     <div class="card" id="h"><div class="ampm" id="ampm">AM</div></div>
     <div class="card" id="m"></div>
   </div>
-  <div class="date" id="date"></div>
+  <div class="date"><span class="dia" id="dia"></span><span id="fecha"></span></div>
 
 <script>
   const TZ = "America/Argentina/Buenos_Aires";
@@ -156,14 +160,15 @@
       timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true
     }).formatToParts(now);
     const get = k => t.find(p => p.type === k).value;
-    const date = new Intl.DateTimeFormat("es-AR", {
-      timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric"
+    const dia = new Intl.DateTimeFormat("es-AR", { timeZone: TZ, weekday: "long" }).format(now);
+    const fecha = new Intl.DateTimeFormat("es-AR", {
+      timeZone: TZ, day: "numeric", month: "long", year: "numeric"
     }).format(now);
     return {
       h: get("hour").padStart(2, "0"),
       m: get("minute"),
       ampm: get("dayPeriod").toUpperCase(),
-      date
+      dia, fecha
     };
   }
 
@@ -178,7 +183,8 @@
     flip(H, p.h);
     flip(M, p.m);
     document.getElementById("ampm").textContent = p.ampm;
-    document.getElementById("date").textContent = p.date;
+    document.getElementById("dia").textContent = p.dia;
+    document.getElementById("fecha").textContent = p.fecha;
   }
   tick();
   setInterval(tick, 1000);
