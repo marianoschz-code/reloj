@@ -313,7 +313,7 @@
       else estado = `Quedan ${r.dias.filter(x => x > hoy).length} días hábiles`;
       $("res").innerHTML =
         `<div class="vence" data-ir="${r.vence}">Vence el <b>${largo(r.vence)}</b></div>
-         <div class="gracia" data-ir="${r.gracia}">Gracia: ${largo(r.gracia)} · primeras 2 horas</div>
+         <div class="gracia" data-ir="${r.gracia}">Plazo de gracia</div>
          <div class="estado">${estado}</div>`;
     }
     $("modo").classList.toggle("on", modo);
