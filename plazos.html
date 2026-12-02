@@ -51,6 +51,8 @@
   body { display: flex; justify-content: center; padding: .8em .2em; }
   .wrap { width: 100%; max-width: 30em; display: flex; flex-direction: column; gap: 1.1em; }
 
+  .titulo { font-weight: 800; font-size: 1.25em; letter-spacing: -.01em; margin: 0; }
+
   /* Formulario */
   .form { display: grid; grid-template-columns: 1fr; gap: .7em; }
   @media (min-width: 330px) { .form { grid-template-columns: 1fr auto; gap: .6em 1em; align-items: end; } }
@@ -134,6 +136,8 @@
 </head>
 <body>
 <div class="wrap">
+
+  <h1 class="titulo">Contador de plazos</h1>
 
   <div class="form">
     <div class="campo">
