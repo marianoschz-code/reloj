@@ -111,8 +111,10 @@
   #logoPrev { max-width: 9em; max-height: 2.6em; object-fit: contain; }
   [hidden] { display: none !important; }
 
+  @page { size: A4; margin: 2cm 2.5cm; }
   @media print {
     html, body { background: #fff; color: #000; font-size: 11pt; }
+    body { padding: 0; }
     .no-print, .botones, .aviso, summary { display: none !important; }
     .solo-print { display: block; }
     details > *:not(summary) { display: block !important; }
