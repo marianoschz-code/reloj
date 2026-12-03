@@ -21,6 +21,8 @@
     --btn-bg: #ffffff;
     --btn-border: rgba(0,0,0,.18);
     --btn-hover: #f3f3f3;
+    --rojo: #d9480f;
+    --rojo-bg: #ffe9e1;
     --u: clamp(11px, 5.6vw, 15px);
   }
   @media (prefers-color-scheme: dark) {
@@ -35,6 +37,8 @@
       --btn-bg: rgba(255,255,255,.08);
       --btn-border: rgba(255,255,255,.22);
       --btn-hover: rgba(255,255,255,.14);
+      --rojo: #ff7a59;
+      --rojo-bg: rgba(255,90,50,.16);
     }
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -106,6 +110,8 @@
   .nota a { color: inherit; }
   .aviso { font-size: .78em; color: var(--muted); min-height: 1.2em; }
   .solo-print { display: none; }
+  .alerta-tasas { background: var(--rojo-bg); color: var(--rojo); border-left: 3px solid var(--rojo); border-radius: .5em; padding: .55em .75em; font-size: .8em; font-weight: 600; line-height: 1.4; }
+  .alerta-tasas a { color: inherit; }
   .logo-fila { display: flex; align-items: center; gap: .5em; flex-wrap: wrap; }
   .logo-fila .btn { flex: 0 0 auto; }
   #logoPrev { max-width: 9em; max-height: 2.6em; object-fit: contain; }
@@ -163,6 +169,8 @@
       <input type="text" id="pactada" class="num" inputmode="decimal" placeholder="Ej.: 36">
     </div>
   </div>
+
+  <div class="alerta-tasas no-print" id="alertaTasas" hidden></div>
 
   <div class="res" id="res"></div>
 
@@ -356,7 +364,8 @@
     const cab = [st.caratula && `<div><b>${esc(st.caratula)}</b></div>`, st.expte && `<div>Expte. N° ${esc(st.expte)}</div>`, st.organismo && `<div>${esc(st.organismo)}</div>`].filter(Boolean).join("");
     $("cabecera").innerHTML = cab ? `<div style="font-size:.9em;line-height:1.5;margin-bottom:.4em">${cab}</div>` : "";
     const al = INFO.online ? `consultadas automáticamente el ${diaHora(INFO.consultado)}` : `copia guardada en la página al ${ACTUALIZADO}`;
-    $("nota").innerHTML = `${DESCRIP[st.tasa]}<br>Tasas del Gabinete Técnico Contable del Poder Judicial de Neuquén, ${al}. Para presentar, verificar con la <a href="https://cintereses.agjusneuquen.gob.ar/" target="_blank" rel="noopener">calculadora oficial</a>.${alertaTasas()}`;
+    $("nota").innerHTML = `${DESCRIP[st.tasa]}<br>Tasas del Gabinete Técnico Contable del Poder Judicial de Neuquén, ${al}. Para presentar, verificar con la <a href="https://cintereses.agjusneuquen.gob.ar/" target="_blank" rel="noopener">calculadora oficial</a>.`;
+    pintarAlerta();
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -440,10 +449,18 @@
   const ACCION = "https://github.com/marianoschz-code/reloj/actions/workflows/actualizar-tasas.yml";
   const diaHora = s => { const m = /^(\S+) (\S+)$/.exec(s || ""); return m ? `${m[1]} a las ${m[2]} h` : (s || ""); };
   const aFecha = s => { const m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s || ""); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : null; };
-  function alertaTasas() {
-    if (!INFO.online) return "";
-    const f = aFecha(INFO.consultado), dias = f == null ? 0 : Math.floor((Date.now() - f) / DIA);
-    return dias > 3 ? `<span class="no-print"><br><b style="color:var(--aviso-text)">La actualización automática no corre hace ${dias} días</b> (<a href="${ACCION}" target="_blank" rel="noopener">revisar</a>).</span>` : "";
+  function pintarAlerta() {
+    let msg = "";
+    if (INFO.leido && !INFO.online) {
+      msg = `No se pudo leer la actualización de tasas. Se usa la copia guardada en la página (al ${ACTUALIZADO}).`;
+    } else if (INFO.online && INFO.error) {
+      msg = `No se pudo consultar las tasas el ${diaHora(INFO.error.fecha)}. Se están usando las tasas consultadas el ${diaHora(INFO.consultado)}. <a href="${ACCION}" target="_blank" rel="noopener">Revisar</a>`;
+    } else if (INFO.online) {
+      const f = aFecha(INFO.consultado), dias = f == null ? 0 : Math.floor((Date.now() - f) / DIA);
+      if (dias > 3) msg = `Las tasas no se actualizan desde el ${diaHora(INFO.consultado)} (hace ${dias} días). <a href="${ACCION}" target="_blank" rel="noopener">Revisar</a>`;
+    }
+    $("alertaTasas").innerHTML = msg;
+    $("alertaTasas").hidden = !msg;
   }
   async function cargarTasas() {
     try {
@@ -452,8 +469,8 @@
       const j = await r.json();
       if (!j.bpn || !j.bcra || !j.bpn["2025"]) throw new Error("formato");
       TASAS = j.bpn; BCRA = j.bcra;
-      INFO = { online: true, consultado: j.consultado, cambiado: j.cambiado };
-    } catch (e) { /* sin tasas.json: queda la copia guardada en la página */ }
+      INFO = { online: true, leido: true, consultado: j.consultado, cambiado: j.cambiado, error: j.error || null };
+    } catch (e) { INFO = { online: false, leido: true }; /* queda la copia guardada en la página */ }
     render();
   }
 
