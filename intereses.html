@@ -106,6 +106,10 @@
   .nota a { color: inherit; }
   .aviso { font-size: .78em; color: var(--muted); min-height: 1.2em; }
   .solo-print { display: none; }
+  .logo-fila { display: flex; align-items: center; gap: .5em; flex-wrap: wrap; }
+  .logo-fila .btn { flex: 0 0 auto; }
+  #logoPrev { max-width: 9em; max-height: 2.6em; object-fit: contain; }
+  [hidden] { display: none !important; }
 
   @media print {
     html, body { background: #fff; color: #000; font-size: 11pt; }
@@ -113,7 +117,9 @@
     .solo-print { display: block; }
     details > *:not(summary) { display: block !important; }
     .alerta { border: 1px solid #c00; color: #000; background: none; }
-    .wrap { max-width: none; }
+    .wrap { max-width: none; position: relative; }
+    #logoPrint { position: absolute; top: 0; right: 0; width: 30%; max-height: 5.5em; object-fit: contain; object-position: right top; }
+    .titulo { padding-right: 33%; }
   }
 </style>
 </head>
@@ -121,6 +127,7 @@
 <div class="wrap">
 
   <h1 class="titulo">Calculadora de intereses</h1>
+  <img id="logoPrint" class="solo-print" alt="" hidden>
 
   <div class="solo-print" id="cabecera"></div>
 
@@ -176,6 +183,15 @@
       <div class="campo">
         <label for="organismo">Organismo</label>
         <input type="text" id="organismo" autocomplete="off">
+      </div>
+      <div class="campo full">
+        <label>Logo para imprimir (PNG o JPG)</label>
+        <div class="logo-fila">
+          <button type="button" class="btn" id="elegirLogo">Elegir archivo</button>
+          <button type="button" class="btn" id="quitarLogo" hidden>Quitar logo</button>
+          <img id="logoPrev" alt="Logo" hidden>
+        </div>
+        <input type="file" id="logoFile" accept="image/png,image/jpeg" hidden>
       </div>
     </div>
   </details>
@@ -371,6 +387,51 @@
     guardar(); render();
   });
 
+  // Logo: queda guardado solo en este navegador (no se sube a ningún lado). Se recortan los márgenes vacíos.
+  let logo = null;
+  try { logo = localStorage.getItem("intereses-logo"); } catch (e) {}
+  function pintarLogo() {
+    const hay = !!logo;
+    $("logoPrint").hidden = !hay; $("logoPrev").hidden = !hay; $("quitarLogo").hidden = !hay;
+    if (hay) { $("logoPrint").src = logo; $("logoPrev").src = logo; }
+    else { $("logoPrint").removeAttribute("src"); $("logoPrev").removeAttribute("src"); }
+  }
+  function prepararLogo(img) {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    const { data, width: w, height: h } = g.getImageData(0, 0, c.width, c.height);
+    const vacio = i => data[i + 3] < 16 || (data[i] > 245 && data[i + 1] > 245 && data[i + 2] > 245);
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!vacio((y * w + x) * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, k = Math.min(1, 900 / cw);
+    const o = document.createElement("canvas");
+    o.width = Math.round(cw * k); o.height = Math.round(ch * k);
+    o.getContext("2d").drawImage(c, x0, y0, cw, ch, 0, 0, o.width, o.height);
+    return o.toDataURL("image/png");
+  }
+  $("elegirLogo").addEventListener("click", () => $("logoFile").click());
+  $("logoFile").addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => {
+      logo = prepararLogo(img); URL.revokeObjectURL(url); e.target.value = "";
+      try { localStorage.setItem("intereses-logo", logo); avisar("Logo cargado: sale arriba a la derecha al imprimir."); }
+      catch (err) { avisar("Logo cargado solo por esta vez: el navegador no permitió guardarlo."); }
+      pintarLogo();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); avisar("No se pudo leer la imagen."); };
+    img.src = url;
+  });
+  $("quitarLogo").addEventListener("click", () => {
+    logo = null; try { localStorage.removeItem("intereses-logo"); } catch (e) {}
+    pintarLogo(); avisar("Logo quitado.");
+  });
+
+  pintarLogo();
   render();
 </script>
 </body>
