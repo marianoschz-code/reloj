@@ -23,6 +23,9 @@
     --vence-text: #ffffff;
     --gracia-bg: #ef6a3a;
     --gracia-text: #ffffff;
+    --btn-bg: #ffffff;
+    --btn-border: rgba(0,0,0,.18);
+    --btn-hover: #f3f3f3;
     --u: clamp(11px, 5.6vw, 15px);
   }
   @media (prefers-color-scheme: dark) {
@@ -38,6 +41,9 @@
       --plazo-bg: rgba(255,255,255,.10);
       --vence-bg: #ececec;
       --vence-text: #161616;
+      --btn-bg: rgba(255,255,255,.08);
+      --btn-border: rgba(255,255,255,.22);
+      --btn-hover: rgba(255,255,255,.14);
     }
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -124,13 +130,18 @@
   .leyenda { display: grid; grid-template-columns: 1fr 1fr; gap: .35em .6em; font-size: .74em; color: var(--muted); }
   .leyenda i { display: inline-block; width: .8em; height: .8em; border-radius: .25em; margin-right: .35em; vertical-align: -.08em; }
   .btn-modo {
-    font: inherit; font-size: .78em; font-weight: 600; color: var(--muted);
-    background: var(--input); border: 0; border-radius: 2em; padding: .45em .9em; cursor: pointer;
+    font: inherit; font-size: .82em; font-weight: 600; color: var(--text);
+    background: var(--btn-bg); border: 1px solid var(--btn-border); border-radius: .6em;
+    padding: .6em 1em; cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,.08);
+    transition: background-color .15s, box-shadow .15s, transform .05s;
   }
+  .btn-modo:hover { background: var(--btn-hover); box-shadow: 0 2px 4px rgba(0,0,0,.12); }
+  .btn-modo:active { transform: translateY(1px); box-shadow: 0 0 0 rgba(0,0,0,0); }
   .botones { display: flex; gap: .5em; }
   .botones .btn-modo { flex: 1; }
   .botones #limpiar { flex: 0 0 auto; }
-  .btn-modo.on { background: var(--text); color: var(--vence-text); }
+  .btn-modo.on { background: var(--text); color: var(--vence-text); border-color: var(--text); }
   .aviso { font-size: .78em; color: var(--muted); min-height: 1.2em; }
 </style>
 </head>
@@ -169,10 +180,9 @@
 
   <div class="pie">
     <div class="leyenda">
-      <span><i style="background:var(--fer-bg)"></i>Feriado / inhábil</span>
-      <span><i style="background:var(--feria-bg)"></i>Feria judicial</span>
+      <span><i style="background:var(--fer-bg)"></i>Día feriado / inhábil</span>
       <span><i style="background:var(--vence-bg)"></i>Vence</span>
-      <span><i style="background:var(--gracia-bg)"></i>Gracia</span>
+      <span><i style="background:var(--gracia-bg)"></i>Plazo de gracia</span>
     </div>
     <div class="botones">
       <button type="button" class="btn-modo" id="modo">Marcar inhábil / hábil</button>
