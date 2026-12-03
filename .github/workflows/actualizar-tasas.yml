@@ -1,7 +1,9 @@
 name: Actualizar tasas
 
 on:
-  workflow_dispatch:   # se corre a mano con el botón "Actualizar tasas" de la calculadora
+  schedule:
+    - cron: "17 11 * * *"   # todos los días 08:17 (hora Argentina)
+  workflow_dispatch:         # botón "Run workflow" para actualizar a mano
 
 permissions:
   contents: write
