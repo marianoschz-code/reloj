@@ -112,8 +112,6 @@
   .solo-print { display: none; }
   .alerta-tasas { background: var(--rojo-bg); color: var(--rojo); border-left: 3px solid var(--rojo); border-radius: .5em; padding: .55em .75em; font-size: .8em; font-weight: 600; line-height: 1.4; }
   .alerta-tasas a { color: inherit; }
-  .act { display: flex; align-items: center; justify-content: space-between; gap: .6em; }
-  .act .btn { font-size: .74em; padding: .45em .8em; }
   h3.sub { font-size: .9em; font-weight: 700; margin-top: 1em; }
   table.cap td { white-space: nowrap; font-size: .92em; }
   table.cap td:first-child { white-space: normal; }
@@ -236,10 +234,6 @@
     </div>
     <div class="aviso" id="aviso"></div>
     <div class="nota" id="nota"></div>
-    <div class="act no-print">
-      <span class="nota" id="estadoAct"></span>
-      <button type="button" class="btn chico" id="actualizar">Actualizar tasas</button>
-    </div>
   </div>
 
 </div>
@@ -438,7 +432,7 @@
     }
     const cab = [st.caratula && `<div><b>${esc(st.caratula)}</b></div>`, st.expte && `<div>Expte. N° ${esc(st.expte)}</div>`, st.organismo && `<div>${esc(st.organismo)}</div>`].filter(Boolean).join("");
     $("cabecera").innerHTML = cab ? `<div style="font-size:.9em;line-height:1.5;margin-bottom:.4em">${cab}</div>` : "";
-    const al = INFO.online ? `actualizadas el ${diaHora(INFO.consultado)}` : `copia guardada en la página al ${ACTUALIZADO}`;
+    const al = INFO.online ? `actualizadas automáticamente el ${diaHora(INFO.consultado)}` : `copia guardada en la página al ${ACTUALIZADO}`;
     $("nota").innerHTML = `${DESCRIP[st.tasa]}<br>Tasas oficiales del Gabinete Técnico Contable del Poder Judicial de Neuquén, ${al}. Para presentar, verificar con la <a href="https://cintereses.agjusneuquen.gob.ar/" target="_blank" rel="noopener">calculadora oficial</a>.`;
     pintarAlerta();
   }
@@ -527,7 +521,7 @@
     pintarLogo(); avisar("Logo quitado.");
   });
 
-  // tasas.json lo genera la tarea de GitHub «Actualizar tasas» (se corre con el botón).
+  // tasas.json lo genera la tarea diaria de GitHub «Actualizar tasas» (Actions), desde las tablas oficiales del Poder Judicial.
   let INFO = { online: false };
   const ACCION = "https://github.com/marianoschz-code/reloj/actions/workflows/actualizar-tasas.yml";
   const diaHora = s => { const m = /^(\S+) (\S+)$/.exec(s || ""); return m ? `${m[1]} a las ${m[2]} h` : (s || ""); };
@@ -540,7 +534,7 @@
       msg = `No se pudo consultar las tasas el ${diaHora(INFO.error.fecha)}. Se están usando las tasas consultadas el ${diaHora(INFO.consultado)}. <a href="${ACCION}" target="_blank" rel="noopener">Revisar</a>`;
     } else if (INFO.online) {
       const f = aFecha(INFO.consultado), dias = f == null ? 0 : Math.floor((Date.now() - f) / DIA);
-      if (dias > 31) msg = `Las tasas no se actualizan desde el ${diaHora(INFO.consultado)} (hace ${dias} días). Tocá «Actualizar tasas».`;
+      if (dias > 3) msg = `Las tasas no se actualizan desde el ${diaHora(INFO.consultado)} (hace ${dias} días). <a href="${ACCION}" target="_blank" rel="noopener">Revisar</a>`;
     }
     $("alertaTasas").innerHTML = msg;
     $("alertaTasas").hidden = !msg;
@@ -556,20 +550,6 @@
     } catch (e) { INFO = { online: false, leido: true }; /* queda la copia guardada en la página */ }
     render();
   }
-
-  let sondeo = null;
-  const marca = () => (INFO.consultado || "") + "|" + (INFO.error ? INFO.error.fecha : "");
-  $("actualizar").addEventListener("click", () => {
-    window.open(ACCION, "_blank", "noopener");
-    const antes = marca(); let n = 0;
-    $("estadoAct").textContent = "Se abrió GitHub en otra pestaña: tocá «Run workflow» y otra vez el botón verde «Run workflow». Esta página se actualiza sola en uno o dos minutos.";
-    clearInterval(sondeo);
-    sondeo = setInterval(async () => {
-      n++; await cargarTasas();
-      if (marca() !== antes) { clearInterval(sondeo); $("estadoAct").textContent = INFO.error ? "" : `Listo: tasas actualizadas el ${diaHora(INFO.consultado)}.`; }
-      else if (n >= 30) { clearInterval(sondeo); $("estadoAct").textContent = "Todavía no llegó la actualización. Si ya la corriste en GitHub, recargá la página en un rato."; }
-    }, 10000);
-  });
 
   pintarLogo();
   render();
