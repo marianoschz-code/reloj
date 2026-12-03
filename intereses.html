@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Calculadora de intereses</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --text: #161616;
+    --muted: #8a8a8a;
+    --soft: #b8b8b8;
+    --line: rgba(0,0,0,.08);
+    --input: #f3f3f3;
+    --acento: #ef6a3a;
+    --aviso-bg: #fef0e2;
+    --aviso-text: #b0601c;
+    --btn-bg: #ffffff;
+    --btn-border: rgba(0,0,0,.18);
+    --btn-hover: #f3f3f3;
+    --u: clamp(11px, 5.6vw, 15px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #e6e6e6;
+      --muted: #8f8f8f;
+      --soft: #5f5f5f;
+      --line: rgba(255,255,255,.1);
+      --input: rgba(255,255,255,.07);
+      --aviso-bg: rgba(240,140,60,.16);
+      --aviso-text: #f4b27a;
+      --btn-bg: rgba(255,255,255,.08);
+      --btn-border: rgba(255,255,255,.22);
+      --btn-hover: rgba(255,255,255,.14);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: transparent;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--text);
+    font-size: var(--u);
+  }
+  body { display: flex; justify-content: center; padding: .8em .2em; }
+  .wrap { width: 100%; max-width: 30em; display: flex; flex-direction: column; gap: 1.1em; }
+  .titulo { font-weight: 800; font-size: 1.25em; letter-spacing: -.01em; }
+
+  /* Formulario */
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: .7em .8em; }
+  .campo { display: flex; flex-direction: column; gap: .35em; min-width: 0; }
+  .campo.full { grid-column: 1 / -1; }
+  .campo label { font-size: .78em; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  input, select {
+    font: inherit; color: var(--text);
+    background: var(--input); border: 0; border-radius: .6em;
+    padding: .5em .7em; width: 100%; min-height: 2.4em;
+  }
+  select { appearance: none; -webkit-appearance: none; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 1.1em) 1.05em, calc(100% - .8em) 1.05em;
+    background-size: .3em .3em; background-repeat: no-repeat; padding-right: 2em; }
+  input:focus, select:focus { outline: 2px solid var(--line); }
+  .num { font-variant-numeric: tabular-nums; }
+  .oculto { display: none !important; }
+
+  /* Resultado */
+  .res { display: flex; flex-direction: column; gap: .35em; min-height: 3.6em; }
+  .res .grande { font-size: 1.05em; font-weight: 700; }
+  .res .grande b { font-weight: 800; }
+  .res .total { color: var(--acento); font-weight: 600; font-size: .92em; }
+  .res .estado { color: var(--muted); font-size: .85em; }
+  .res .ayuda { color: var(--muted); font-size: .9em; }
+  .alerta { background: var(--aviso-bg); color: var(--aviso-text); border-radius: .6em; padding: .55em .75em; font-size: .8em; line-height: 1.4; }
+
+  /* Detalle */
+  details { font-size: .85em; }
+  summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: .92em; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "›"; display: inline-block; margin-right: .45em; transition: transform .15s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  table { width: 100%; border-collapse: collapse; margin-top: .6em; font-variant-numeric: tabular-nums; }
+  th { font-size: .82em; font-weight: 600; color: var(--muted); text-align: right; padding: .3em .2em; border-bottom: 1px solid var(--line); }
+  td { text-align: right; padding: .35em .2em; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  tfoot td { font-weight: 700; border-bottom: 0; }
+  .datos { display: grid; grid-template-columns: 1fr 1fr; gap: .6em .8em; margin-top: .6em; }
+
+  /* Pie */
+  .pie { display: flex; flex-direction: column; gap: .7em; }
+  .botones { display: flex; gap: .5em; }
+  .btn {
+    font: inherit; font-size: .82em; font-weight: 600; color: var(--text);
+    background: var(--btn-bg); border: 1px solid var(--btn-border); border-radius: .6em;
+    padding: .6em 1em; cursor: pointer; flex: 1;
+    box-shadow: 0 1px 2px rgba(0,0,0,.08);
+    transition: background-color .15s, box-shadow .15s, transform .05s;
+  }
+  .btn:hover { background: var(--btn-hover); box-shadow: 0 2px 4px rgba(0,0,0,.12); }
+  .btn:active { transform: translateY(1px); box-shadow: none; }
+  .btn.chico { flex: 0 0 auto; }
+  .nota { font-size: .74em; color: var(--muted); line-height: 1.45; }
+  .nota a { color: inherit; }
+  .aviso { font-size: .78em; color: var(--muted); min-height: 1.2em; }
+  .solo-print { display: none; }
+
+  @media print {
+    html, body { background: #fff; color: #000; font-size: 11pt; }
+    .no-print, .botones, .aviso, summary { display: none !important; }
+    .solo-print { display: block; }
+    details > *:not(summary) { display: block !important; }
+    .alerta { border: 1px solid #c00; color: #000; background: none; }
+    .wrap { max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1 class="titulo">Calculadora de intereses</h1>
+
+  <div class="solo-print" id="cabecera"></div>
+
+  <div class="form no-print">
+    <div class="campo full">
+      <label for="capital">Capital ($)</label>
+      <input type="text" id="capital" class="num" inputmode="decimal" placeholder="0,00" autocomplete="off">
+    </div>
+    <div class="campo">
+      <label for="desde">Desde</label>
+      <input type="date" id="desde">
+    </div>
+    <div class="campo">
+      <label for="hasta">Hasta</label>
+      <input type="date" id="hasta">
+    </div>
+    <div class="campo full">
+      <label for="tasa">Tasa</label>
+      <select id="tasa">
+        <option value="A">Activa BPN</option>
+        <option value="P">Pasiva BPN</option>
+        <option value="M">Promedio BPN (activa y pasiva)</option>
+        <option value="E">T.E.A. proporcional BPN</option>
+        <option value="N">T.N.A. BPN</option>
+        <option value="B">Art. 552 CCyC (tasa BCRA)</option>
+        <option value="X">Pactada</option>
+      </select>
+    </div>
+    <div class="campo full oculto" id="campoPactada">
+      <label for="pactada">Tasa pactada anual (%)</label>
+      <input type="text" id="pactada" class="num" inputmode="decimal" placeholder="Ej.: 36">
+    </div>
+  </div>
+
+  <div class="res" id="res"></div>
+
+  <details id="detalle">
+    <summary>Detalle del cálculo</summary>
+    <div id="tabla"></div>
+  </details>
+
+  <details class="no-print" id="datosPrint">
+    <summary>Datos para imprimir (opcional)</summary>
+    <div class="datos">
+      <div class="campo full">
+        <label for="caratula">Carátula</label>
+        <input type="text" id="caratula" autocomplete="off">
+      </div>
+      <div class="campo">
+        <label for="expte">N° de expediente</label>
+        <input type="text" id="expte" autocomplete="off">
+      </div>
+      <div class="campo">
+        <label for="organismo">Organismo</label>
+        <input type="text" id="organismo" autocomplete="off">
+      </div>
+    </div>
+  </details>
+
+  <div class="pie">
+    <div class="botones">
+      <button type="button" class="btn" id="copiar">Copiar resultado</button>
+      <button type="button" class="btn" id="imprimir">Imprimir</button>
+      <button type="button" class="btn chico" id="limpiar">Limpiar</button>
+    </div>
+    <div class="aviso" id="aviso"></div>
+    <div class="nota" id="nota"></div>
+  </div>
+
+</div>
+
+<script>
+  // ===== TASAS (Poder Judicial de Neuquén, Gabinete Técnico Contable) =====
+  // Promedios mensuales (%) del BPN. Formato: AA + serie + 12 valores x 100 (ene a dic), separados por ";".
+  // Series: A activa, P pasiva, M promedio, E T.E.A. proporcional, N T.N.A. 0 o NaN = sin dato publicado.
+  // Fuente: cintereses.agjusneuquen.gob.ar/listadoTasasPcia.php
+  const RAW = "00A200,200,200,200,200,200,200,200,200,200,200,200;00P58,58,58,58,58,58,58,58,58,58,58,58;00M129,129,129,129,129,129,129,129,129,129,129,129;01A200,200,200,200,200,200,200,200,200,200,200,200;01P58,58,58,58,58,58,58,58,58,58,58,58;01M129,129,129,129,129,129,129,129,129,129,129,129;02A204,204,215,215,215,256,256,256,256,797,797,797;02P58,58,58,58,58,58,58,58,58,58,58,58;02M131,131,137,137,137,157,157,157,157,428,428,428;03A732,732,739,739,739,341,289,289,236,227,220,227;03P58,58,58,183,115,93,75,55,46,44,39,40;03M395,395,399,461,427,217,182,172,141,136,130,134;04A227,213,227,184,170,164,170,170,164,170,164,170;04P37,30,32,31,32,31,32,32,31,32,31,32;04M132,122,130,108,101,98,101,101,98,101,98,101;05A170,153,170,164,170,164,170,170,164,170,164,170;05P32,29,32,31,32,31,32,32,31,32,31,32;05M101,91,101,98,101,98,101,101,98,101,98,101;06A170,164,170,164,170,164,170,170,164,170,164,170;06P32,31,32,31,32,31,35,35,35,36,35,36;06M101,98,101,98,101,98,103,103,100,103,100,103;07A170,164,170,164,170,164,170,170,164,170,164,170;07P36,35,47,45,47,45,47,47,45,47,45,47;07M103,100,109,105,109,105,109,109,105,109,105,109;08A170,164,170,164,170,164,170,170,164,170,164,170;08P47,45,47,45,47,45,47,47,45,47,45,47;08M109,105,109,105,109,105,109,109,105,109,105,109;09A170,164,161,156,161,156,161,161,156,161,156,161;09P47,45,47,45,47,45,47,47,45,47,45,47;09M109,105,104,101,104,101,104,104,101,104,101,104;10A161,156,161,156,161,156,161,161,156,161,156,161;10P47,45,47,45,47,45,47,47,45,47,45,47;10M104,101,104,101,104,101,104,104,101,104,101,104;11A161,156,161,156,161,156,161,161,156,161,156,161;11P47,45,47,45,47,45,47,47,45,47,45,47;11M104,101,104,101,104,101,104,104,101,104,101,104;12A178,167,178,173,178,173,178,178,173,178,173,178;12P47,44,47,45,47,45,47,47,45,47,45,47;12M113,106,113,109,113,109,113,113,109,113,109,113;13A178,161,178,173,178,173,178,178,173,178,173,178;13P47,42,47,45,47,45,47,47,45,47,45,47;13M113,102,113,109,113,109,113,113,109,113,109,113;14A178,207,263,255,263,255,263,263,255,263,255,263;14P47,42,47,45,47,45,47,47,45,47,45,47;14M113,125,155,150,155,150,155,155,150,155,150,155;15A263,238,263,255,263,255,263,263,255,263,255,263;15P47,42,47,45,47,45,47,47,45,47,45,47;15M155,140,155,150,155,150,155,155,150,155,150,155;16A267,262,280,271,280,271,280,280,271,280,271,280;16P47,44,47,45,47,45,47,47,45,47,45,47;16M157,153,164,158,164,158,164,164,158,164,158,164;17A280,253,280,271,280,271,280,280,271,280,271,280;17P47,42,47,45,46,45,46,46,45,46,45,46;17M164,148,164,158,163,158,163,163,158,163,158,163;18A280,253,280,271,280,271,280,280,329,340,329,340;18P46,42,46,45,46,199,209,209,253,289,259,289;18M163,147,163,158,163,235,245,245,291,314,294,314;18ENaN,NaN,NaN,NaN,NaN,0,0,0,0,0,771,797;18NNaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,559,559;19A340,307,340,329,340,329,340,510,493,510,493,510;19P268,203,226,253,226,273,282,353,362,332,288,222;19M304,255,283,291,283,301,311,431,427,421,390,366;19E797,709,766,741,839,817,844,882,956,994,962,994;19N559,552,542,542,581,584,584,603,655,658,658,658;20A510,294,314,304,314,304,314,314,304,314,304,314;20P208,179,184,218,226,218,226,226,218,226,235,243;20M359,236,249,261,270,261,270,270,261,270,270,278;20E946,883,943,874,876,848,876,876,848,876,842,844;20N634,634,633,613,600,600,600,600,600,600,597,584;21A314,283,314,304,314,304,314,314,304,314,304,314;21P243,219,243,235,243,235,243,243,235,243,235,243;21M279,251,235,270,278,269,278,278,269,278,269,278;21E844,762,844,817,844,817,844,844,817,844,817,844;21N584,584,584,584,584,584,584,584,584,584,584,584;22A340,306,348,351,373,367,399,460,485,518,501,518;22P331,302,353,365,401,408,450,562,594,637,616,636;22M335,304,350,358,387,387,424,511,539,577,559,577;22E844,762,848,848,889,891,960,1183,1247,1330,1288,1330;22N584,584,586,600,606,622,641,743,788,805,805,805;23A518,468,527,526,598,600,620,704,756,815,855,855;23P637,575,649,607,797,797,824,922,970,1029,1093,1014;23M577,522,588,567,698,699,722,813,863,922,974,934;23E1330,1202,1330,1295,1508,1572,1746,2044,2216,2380,2441,2523;23N805,805,805,809,875,918,962,1056,1134,1160,1200,1200;24A855,825,797,721,442,329,329,329,329,340,329,340;24P904,904,692,516,299,247,257,273,281,297,272,259;24M879,865,745,618,371,288,293,300,305,318,300,299;24E2523,2360,2516,2369,1613,1327,1371,1371,1327,1371,1239,1271;24N1200,1200,1198,1178,942,822,849,849,822,849,785,807;25A340,300,323,312,323,312,323,336,402,458,493,510;25P254,206,221,230,255,247,244,284,313,297,219,189;25M297,253,272,271,289,280,283,310,358,377,356,349;25E1271,1148,1271,1230,1271,1230,1271,1286,1307,1426,1513,1563;25N807,729,807,781,807,780,807,813,814,871,896,926;26A416,307,340,329,340,313,314,314,304,308,271,280;26P187,169,187,166,144,140,144,144,145,153,148,0;26M302,238,263,247,242,226,229,229,225,230,210,0;26E1563,1412,1563,1513,1563,1513,1563,1563,1513,1470,1047,1082;26N926,836,926,896,926,896,926,926,896,886,699,722";
+  const TASAS = {};
+  RAW.split(";").forEach(p => {
+    const y = 2000 + Number(p.slice(0, 2)), k = p[2];
+    (TASAS[y] = TASAS[y] || {})[k] = p.slice(3).split(",").map(v => (v === "NaN" || v === "0") ? null : Number(v) / 100);
+  });
+  // Art. 552 CCyC: tasa BCRA acumulada (%) al primer día de cada mes.
+  // Fuente: cintereses.agjusneuquen.gob.ar/listadoTasasBCRA.php
+  const BCRA = {"2023":[null,null,null,null,null,null,null,null,null,0.679,11.973,25.24],"2024":[40.41,57.732,75.558,95.275,112.938,128.425,142.302,157.725,174.025,191.046,210.28,229.993],"2025":[251.442,274.249,295.697,319.957,345.634,373.879,403.27,435.252,471.452,513.165,559.551,605.945],"2026":[654.155,704.927,752.072,807.329,862.246,921.343,980.279,1044.928,1112.278,1179.602,1252.157,1327.015]};
+  const ACTUALIZADO = "03/12/2026";
+  // =========================================================================
+
+  const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const NOMBRES = { A: "Activa BPN", P: "Pasiva BPN", M: "Promedio BPN", E: "T.E.A. proporcional BPN", N: "T.N.A. BPN", B: "Art. 552 CCyC (BCRA)", X: "Pactada" };
+  const DESCRIP = {
+    A: "Activa: descuento de documentos comerciales (descuento de valores comprados) del BPN.",
+    P: "Pasiva: depósito a plazo fijo a 30 días del BPN.",
+    M: "Promedio: promedio entre la tasa activa y la pasiva del BPN.",
+    E: "T.E.A. proporcional: Tasa Efectiva Anual del BPN (clientes sin paquete, préstamos personales, canal sucursales, sin IVA), proporcional a cada mes.",
+    N: "T.N.A.: Tasa Nominal Anual del BPN (clientes sin paquete, préstamos personales, canal sucursales, sin IVA).",
+    B: "Art. 552 CCyC: tasa diaria acumulada del BCRA.",
+    X: "Pactada: tasa anual ingresada, aplicada en forma simple sobre 365 días."
+  };
+
+  const $ = id => document.getElementById(id);
+  const deIso = s => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const DIA = 86400000;
+  const diasMes = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const fFecha = d => `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
+  const fPesos = n => "$ " + n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fPct = (n, dec = 2) => n.toLocaleString("es-AR", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + " %";
+  function parseNum(s) {
+    s = String(s || "").replace(/[\s$%]/g, "");
+    if (!s) return NaN;
+    if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+    else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, "");
+    return parseFloat(s);
+  }
+
+  // Meses completos suman la tasa del mes; los meses parciales, tasa / días del mes × días. Días inclusivos.
+  function calcMensual(serie, ini, fin) {
+    const filas = []; let pct = 0, dias = 0; const faltan = [];
+    let y = ini.getUTCFullYear(), m = ini.getUTCMonth();
+    while (Date.UTC(y, m, 1) <= fin.getTime()) {
+      const dm = diasMes(y, m);
+      const desde = Math.max(ini.getTime(), Date.UTC(y, m, 1));
+      const hasta = Math.min(fin.getTime(), Date.UTC(y, m, dm));
+      const d = Math.round((hasta - desde) / DIA) + 1;
+      const t = TASAS[y] && TASAS[y][serie] ? TASAS[y][serie][m] : null;
+      if (t == null) faltan.push(`${MESES[m]} ${y}`);
+      const aplicado = t == null ? 0 : (d === dm ? t : t / dm * d);
+      pct += aplicado; dias += d;
+      filas.push({ periodo: `${MESES[m].slice(0, 3)} ${y}`, dias: d, completo: d === dm, tasa: t, aplicado });
+      m++; if (m > 11) { m = 0; y++; }
+    }
+    return { pct, dias, filas, faltan };
+  }
+
+  function factorBCRA(fecha) {
+    const y = fecha.getUTCFullYear(), m = fecha.getUTCMonth(), d = fecha.getUTCDate();
+    const a = BCRA[y] ? BCRA[y][m] : null;
+    if (a == null) return null;
+    const f1 = 1 + a / 100;
+    if (d === 1) return { f: f1, exacto: true };
+    const ny = m === 11 ? y + 1 : y, nm = (m + 1) % 12;
+    const b = BCRA[ny] ? BCRA[ny][nm] : null;
+    if (b == null) return null;
+    const f2 = 1 + b / 100;
+    return { f: f1 * Math.pow(f2 / f1, (d - 1) / diasMes(y, m)), exacto: false };
+  }
+
+  let st = { capital: "", desde: "", hasta: "", tasa: "A", pactada: "", caratula: "", expte: "", organismo: "" };
+  try { st = Object.assign(st, JSON.parse(localStorage.getItem("intereses-estado") || "{}")); } catch (e) {}
+  const guardar = () => { try { localStorage.setItem("intereses-estado", JSON.stringify(st)); } catch (e) {} };
+  let ultimo = null;
+
+  function calcular() {
+    const capital = parseNum(st.capital);
+    if (!st.desde || !st.hasta || !(capital > 0)) return { error: "Cargá el capital y las dos fechas." };
+    const ini = deIso(st.desde), fin = deIso(st.hasta);
+    if (fin < ini) return { error: "La fecha «Hasta» es anterior a «Desde»." };
+    const r = { capital, ini, fin, tasa: st.tasa, avisos: [] };
+    if (st.tasa === "X") {
+      const anual = parseNum(st.pactada);
+      if (!(anual >= 0)) return { error: "Cargá la tasa pactada anual." };
+      r.dias = Math.round((fin - ini) / DIA);
+      r.pct = anual / 365 * r.dias;
+      r.filas = [{ periodo: `${fFecha(ini)} a ${fFecha(fin)}`, dias: r.dias, tasa: anual, aplicado: r.pct, anual: true }];
+    } else if (st.tasa === "B") {
+      const a = factorBCRA(ini), b = factorBCRA(fin);
+      if (!a || !b) return { error: "No hay tasa BCRA publicada para alguna de las fechas (la serie empieza en octubre de 2023)." };
+      r.dias = Math.round((fin - ini) / DIA);
+      r.pct = Math.round((b.f / a.f - 1) * 10000) / 100; // la calculadora oficial redondea este % a 2 decimales antes de calcular los $
+      r.filas = [{ periodo: `${fFecha(ini)} a ${fFecha(fin)}`, dias: r.dias, tasa: null, aplicado: r.pct, bcra: [a.f, b.f] }];
+      if (!a.exacto || !b.exacto) r.avisos.push("Art. 552: la tabla publicada es al primer día de cada mes. Con fechas que no son día 1, el resultado es aproximado (puede diferir unas centésimas de la calculadora oficial).");
+    } else {
+      const c = calcMensual(st.tasa, ini, fin);
+      Object.assign(r, c);
+      if (c.faltan.length) r.avisos.push(`Sin tasa publicada para ${c.faltan.join(", ")}: esos días no suman interés.`);
+    }
+    r.intereses = r.capital * r.pct / 100;
+    r.total = r.capital + r.intereses;
+    return r;
+  }
+
+  function render() {
+    $("capital").value = st.capital; $("desde").value = st.desde; $("hasta").value = st.hasta;
+    $("tasa").value = st.tasa; $("pactada").value = st.pactada;
+    $("caratula").value = st.caratula; $("expte").value = st.expte; $("organismo").value = st.organismo;
+    $("campoPactada").classList.toggle("oculto", st.tasa !== "X");
+
+    const r = calcular(); ultimo = r.error ? null : r;
+    if (r.error) {
+      $("res").innerHTML = `<div class="ayuda">${r.error}</div>`;
+      $("tabla").innerHTML = ""; $("detalle").classList.add("oculto");
+    } else {
+      $("res").innerHTML =
+        `<div class="grande">Intereses: <b>${fPesos(r.intereses)}</b></div>
+         <div class="total">Capital con intereses: ${fPesos(r.total)}</div>
+         <div class="estado">${fPct(r.pct)} · ${r.dias} días · ${NOMBRES[r.tasa]} · del ${fFecha(r.ini)} al ${fFecha(r.fin)}</div>
+         ${r.avisos.map(a => `<div class="alerta">${a}</div>`).join("")}`;
+      $("detalle").classList.remove("oculto");
+      let filas;
+      if (r.tasa === "B") {
+        filas = `<tr><td>${r.filas[0].periodo}</td><td>${r.dias}</td><td>${r.filas[0].bcra.map(x => ((x - 1) * 100).toLocaleString("es-AR", { maximumFractionDigits: 3, minimumFractionDigits: 3 })).join(" → ")}</td><td>${fPct(r.pct, 4)}</td></tr>`;
+      } else if (r.tasa === "X") {
+        filas = `<tr><td>${r.filas[0].periodo}</td><td>${r.dias}</td><td>${fPct(r.filas[0].tasa)} anual</td><td>${fPct(r.pct, 4)}</td></tr>`;
+      } else {
+        filas = r.filas.map(f => `<tr><td>${f.periodo}${f.completo ? "" : " *"}</td><td>${f.dias}</td><td>${f.tasa == null ? "s/d" : fPct(f.tasa)}</td><td>${fPct(f.aplicado, 4)}</td></tr>`).join("");
+      }
+      const col3 = r.tasa === "B" ? "Acumulada BCRA" : "Tasa mensual";
+      $("tabla").innerHTML =
+        `<table><thead><tr><th>Período</th><th>Días</th><th>${col3}</th><th>Interés</th></tr></thead>
+         <tbody>${filas}</tbody>
+         <tfoot><tr><td>Total</td><td>${r.dias}</td><td></td><td>${fPct(r.pct, 4)}</td></tr></tfoot></table>
+         ${r.tasa !== "B" && r.tasa !== "X" && r.filas.some(f => !f.completo) ? `<p class="nota" style="margin-top:.5em">* Mes parcial: tasa del mes ÷ días del mes × días computados.</p>` : ""}`;
+    }
+    const cab = [st.caratula && `<div><b>${esc(st.caratula)}</b></div>`, st.expte && `<div>Expte. N° ${esc(st.expte)}</div>`, st.organismo && `<div>${esc(st.organismo)}</div>`].filter(Boolean).join("");
+    $("cabecera").innerHTML = cab ? `<div style="font-size:.9em;line-height:1.5;margin-bottom:.4em">${cab}</div>` : "";
+    $("nota").innerHTML = `${DESCRIP[st.tasa]}<br>Tasas del Gabinete Técnico Contable del Poder Judicial de Neuquén, cargadas al ${ACTUALIZADO}. Para presentar, verificar con la <a href="https://cintereses.agjusneuquen.gob.ar/" target="_blank" rel="noopener">calculadora oficial</a>.`;
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function texto(r) {
+    const lineas = [];
+    if (st.caratula) lineas.push(st.caratula);
+    if (st.expte) lineas.push(`Expte. N° ${st.expte}`);
+    lineas.push(`Capital: ${fPesos(r.capital)}`);
+    lineas.push(`Período: ${fFecha(r.ini)} al ${fFecha(r.fin)} (${r.dias} días)`);
+    lineas.push(`Tasa: ${NOMBRES[r.tasa]}${r.tasa === "X" ? ` ${fPct(parseNum(st.pactada))} anual` : ""}`);
+    lineas.push(`Interés: ${fPct(r.pct)} = ${fPesos(r.intereses)}`);
+    lineas.push(`Capital con intereses: ${fPesos(r.total)}`);
+    return lineas.join("\n");
+  }
+
+  const avisar = t => { $("aviso").textContent = t; clearTimeout(avisar.t); avisar.t = setTimeout(() => $("aviso").textContent = "", 2500); };
+  ["capital", "desde", "hasta", "tasa", "pactada", "caratula", "expte", "organismo"].forEach(id => {
+    $(id).addEventListener(id === "tasa" || id === "desde" || id === "hasta" ? "change" : "input", e => { st[id] = e.target.value; guardar(); render(); });
+  });
+  $("capital").addEventListener("blur", () => {
+    const n = parseNum(st.capital);
+    if (n > 0) { st.capital = n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); guardar(); render(); }
+  });
+  $("copiar").addEventListener("click", async () => {
+    if (!ultimo) return avisar("Primero completá el cálculo.");
+    try { await navigator.clipboard.writeText(texto(ultimo)); avisar("Resultado copiado."); }
+    catch (e) { avisar("No se pudo copiar desde acá; seleccioná el texto a mano."); }
+  });
+  $("imprimir").addEventListener("click", () => { $("detalle").open = true; window.print(); });
+  $("limpiar").addEventListener("click", () => {
+    st = { capital: "", desde: "", hasta: "", tasa: st.tasa, pactada: "", caratula: "", expte: "", organismo: "" };
+    guardar(); render();
+  });
+
+  render();
+</script>
+</body>
+</html>
