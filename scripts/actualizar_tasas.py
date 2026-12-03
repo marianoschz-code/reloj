@@ -4,7 +4,8 @@ Fuentes (Gabinete Técnico Contable):
   - https://cintereses.agjusneuquen.gob.ar/listadoTasasPcia.php  (promedios mensuales BPN)
   - https://cintereses.agjusneuquen.gob.ar/listadoTasasBCRA.php  (Art. 552 CCyC, acumulada al día 1)
 
-Si algo no se puede leer o no pasa los controles, termina con error y no toca tasas.json.
+Si algo no se puede leer o no pasa los controles, no cambia las tasas: deja en tasas.json la fecha,
+la hora y el motivo del intento fallido para que la calculadora lo avise (sin mails de GitHub).
 """
 import json
 import re
@@ -116,31 +117,42 @@ def controlar(bpn, bcra):
     assert all(x < y for x, y in zip(serie, serie[1:])), "la tasa BCRA acumulada no es creciente"
 
 
+def guardar(datos):
+    with open("tasas.json", "w", encoding="utf-8") as f:
+        json.dump(datos, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+
+
 def main():
-    bpn, bcra = tasas_bpn(), tasas_bcra()
-    controlar(bpn, bcra)
     try:
         anterior = json.load(open("tasas.json", encoding="utf-8"))
     except (OSError, ValueError):
         anterior = {}
     ahora = datetime.now(ART).strftime("%d/%m/%Y %H:%M")
+    try:
+        bpn, bcra = tasas_bpn(), tasas_bcra()
+        controlar(bpn, bcra)
+    except Exception as e:
+        if not anterior.get("bpn"):
+            raise
+        anterior["error"] = {"fecha": ahora, "motivo": str(e)[:200] or e.__class__.__name__}
+        guardar(anterior)
+        print(f"No se pudo consultar ({e}). Se mantienen las tasas del {anterior.get('consultado')}.")
+        return
     cambio = anterior.get("bpn") != bpn or anterior.get("bcra") != bcra
-    salida = {
+    guardar({
         "consultado": ahora,
         "cambiado": ahora if cambio else anterior.get("cambiado", ahora),
         "fuente": BASE,
         "bpn": bpn,
         "bcra": bcra,
-    }
-    with open("tasas.json", "w", encoding="utf-8") as f:
-        json.dump(salida, f, ensure_ascii=False, separators=(",", ":"))
-        f.write("\n")
+    })
     print(f"OK. Consultado {ahora}. {'Hubo cambios en las tasas.' if cambio else 'Sin cambios en las tasas.'}")
 
 
 if __name__ == "__main__":
     try:
         main()
-    except Exception as e:  # el workflow queda en rojo y GitHub avisa por mail
+    except Exception as e:  # solo si no hay tasas anteriores para conservar
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
