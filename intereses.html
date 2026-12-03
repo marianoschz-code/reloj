@@ -112,6 +112,11 @@
   .solo-print { display: none; }
   .alerta-tasas { background: var(--rojo-bg); color: var(--rojo); border-left: 3px solid var(--rojo); border-radius: .5em; padding: .55em .75em; font-size: .8em; font-weight: 600; line-height: 1.4; }
   .alerta-tasas a { color: inherit; }
+  .act { display: flex; align-items: center; justify-content: space-between; gap: .6em; }
+  .act .btn { font-size: .74em; padding: .45em .8em; }
+  h3.sub { font-size: .9em; font-weight: 700; margin-top: 1em; }
+  table.cap td { white-space: nowrap; font-size: .92em; }
+  table.cap td:first-child { white-space: normal; }
   .logo-fila { display: flex; align-items: center; gap: .5em; flex-wrap: wrap; }
   .logo-fila .btn { flex: 0 0 auto; }
   #logoPrev { max-width: 9em; max-height: 2.6em; object-fit: contain; }
@@ -168,6 +173,23 @@
       <label for="pactada">Tasa pactada anual (%)</label>
       <input type="text" id="pactada" class="num" inputmode="decimal" placeholder="Ej.: 36">
     </div>
+    <div class="campo">
+      <label for="mult">Multiplicar la tasa por</label>
+      <input type="text" id="mult" class="num" inputmode="decimal" placeholder="1 (sin multiplicar)">
+    </div>
+    <div class="campo">
+      <label for="capitaliza">Capitalización</label>
+      <select id="capitaliza">
+        <option value="N">Sin capitalizar</option>
+        <option value="F">Una vez, en una fecha</option>
+        <option value="M">Mensual</option>
+        <option value="Y">Anual</option>
+      </select>
+    </div>
+    <div class="campo full oculto" id="campoFechaCap">
+      <label for="fechaCap">Fecha de capitalización (ej.: notificación de la demanda, art. 770 CCyC)</label>
+      <input type="date" id="fechaCap">
+    </div>
   </div>
 
   <div class="alerta-tasas no-print" id="alertaTasas" hidden></div>
@@ -214,6 +236,10 @@
     </div>
     <div class="aviso" id="aviso"></div>
     <div class="nota" id="nota"></div>
+    <div class="act no-print">
+      <span class="nota" id="estadoAct"></span>
+      <button type="button" class="btn chico" id="actualizar">Actualizar tasas</button>
+    </div>
   </div>
 
 </div>
@@ -295,43 +321,82 @@
     return { f: f1 * Math.pow(f2 / f1, (d - 1) / diasMes(y, m)), exacto: false };
   }
 
-  let st = { capital: "", desde: "", hasta: "", tasa: "A", pactada: "", caratula: "", expte: "", organismo: "" };
+  let st = { capital: "", desde: "", hasta: "", tasa: "A", pactada: "", mult: "", capitaliza: "N", fechaCap: "", caratula: "", expte: "", organismo: "" };
   try { st = Object.assign(st, JSON.parse(localStorage.getItem("intereses-estado") || "{}")); } catch (e) {}
   const guardar = () => { try { localStorage.setItem("intereses-estado", JSON.stringify(st)); } catch (e) {} };
   let ultimo = null;
+
+  const NOMBRES_CAP = { F: "una vez", M: "mensual", Y: "anual" };
+  function sumarMeses(d, n) {
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + n;
+    const yy = y + Math.floor(m / 12), mm = ((m % 12) + 12) % 12;
+    return new Date(Date.UTC(yy, mm, Math.min(d.getUTCDate(), diasMes(yy, mm))));
+  }
+  function puntosCap(ini, fin) {
+    const p = [];
+    if (st.capitaliza === "F" && st.fechaCap) {
+      const c = deIso(st.fechaCap);
+      if (c > ini && c < fin) p.push(c);
+    } else if (st.capitaliza === "M" || st.capitaliza === "Y") {
+      const paso = st.capitaliza === "M" ? 1 : 12;
+      for (let k = 1; k < 1200; k++) { const c = sumarMeses(ini, paso * k); if (c >= fin) break; p.push(c); }
+    }
+    return p;
+  }
+  // Interés (%) de un tramo, sin multiplicador. Tasas BPN: días inclusivos; pactada y Art. 552: diferencia de fechas.
+  function tramo(a, b, ultimo) {
+    if (st.tasa === "X") {
+      const anual = parseNum(st.pactada), dias = Math.round((b - a) / DIA);
+      return { pct: anual / 365 * dias, dias, filas: [{ periodo: `${fFecha(a)} a ${fFecha(b)}`, dias, tasa: anual, aplicado: anual / 365 * dias }] };
+    }
+    if (st.tasa === "B") {
+      const fa = factorBCRA(a), fb = factorBCRA(b);
+      if (!fa || !fb) return { error: "No hay tasa BCRA publicada para alguna de las fechas (la serie empieza en octubre de 2023)." };
+      const dias = Math.round((b - a) / DIA), pct = (fb.f / fa.f - 1) * 100;
+      return { pct, dias, aprox: !fa.exacto || !fb.exacto, filas: [{ periodo: `${fFecha(a)} a ${fFecha(b)}`, dias, bcra: [fa.f, fb.f], aplicado: pct }] };
+    }
+    return calcMensual(st.tasa, a, ultimo ? b : new Date(b.getTime() - DIA));
+  }
 
   function calcular() {
     const capital = parseNum(st.capital);
     if (!st.desde || !st.hasta || !(capital > 0)) return { error: "Cargá el capital y las dos fechas." };
     const ini = deIso(st.desde), fin = deIso(st.hasta);
     if (fin < ini) return { error: "La fecha «Hasta» es anterior a «Desde»." };
-    const r = { capital, ini, fin, tasa: st.tasa, avisos: [] };
-    if (st.tasa === "X") {
-      const anual = parseNum(st.pactada);
-      if (!(anual >= 0)) return { error: "Cargá la tasa pactada anual." };
-      r.dias = Math.round((fin - ini) / DIA);
-      r.pct = anual / 365 * r.dias;
-      r.filas = [{ periodo: `${fFecha(ini)} a ${fFecha(fin)}`, dias: r.dias, tasa: anual, aplicado: r.pct, anual: true }];
-    } else if (st.tasa === "B") {
-      const a = factorBCRA(ini), b = factorBCRA(fin);
-      if (!a || !b) return { error: "No hay tasa BCRA publicada para alguna de las fechas (la serie empieza en octubre de 2023)." };
-      r.dias = Math.round((fin - ini) / DIA);
-      r.pct = Math.round((b.f / a.f - 1) * 10000) / 100; // la calculadora oficial redondea este % a 2 decimales antes de calcular los $
-      r.filas = [{ periodo: `${fFecha(ini)} a ${fFecha(fin)}`, dias: r.dias, tasa: null, aplicado: r.pct, bcra: [a.f, b.f] }];
-      if (!a.exacto || !b.exacto) r.avisos.push("Art. 552: la tabla publicada es al primer día de cada mes. Con fechas que no son día 1, el resultado es aproximado (puede diferir unas centésimas de la calculadora oficial).");
-    } else {
-      const c = calcMensual(st.tasa, ini, fin);
-      Object.assign(r, c);
-      if (c.faltan.length) r.avisos.push(`Sin tasa publicada para ${c.faltan.join(", ")}: esos días no suman interés.`);
+    if (st.tasa === "X" && !(parseNum(st.pactada) >= 0)) return { error: "Cargá la tasa pactada anual." };
+    const mult = String(st.mult || "").trim() === "" ? 1 : parseNum(st.mult);
+    if (!(mult > 0)) return { error: "El multiplicador de tasa tiene que ser un número mayor que cero." };
+    const r = { capital, ini, fin, tasa: st.tasa, mult, avisos: [], filas: [], tramos: [] };
+    if (st.capitaliza === "F") {
+      if (!st.fechaCap) r.avisos.push("Elegí la fecha de capitalización.");
+      else { const c = deIso(st.fechaCap); if (!(c > ini && c < fin)) r.avisos.push("La fecha de capitalización tiene que estar entre «Desde» y «Hasta»; no se capitalizó."); }
     }
-    r.intereses = r.capital * r.pct / 100;
-    r.total = r.capital + r.intereses;
+    const puntos = [ini, ...puntosCap(ini, fin), fin];
+    r.cap = puntos.length > 2;
+    let base = capital, faltan = [], aprox = false, pctTasa = 0, dias = 0;
+    for (let j = 0; j < puntos.length - 1; j++) {
+      const t = tramo(puntos[j], puntos[j + 1], j === puntos.length - 2);
+      if (t.error) return { error: t.error };
+      let pct = t.pct;
+      if (st.tasa === "B" && !r.cap) pct = Math.round(pct * 100) / 100; // la oficial redondea el % del Art. 552 a 2 decimales
+      const pctM = pct * mult, interes = base * pctM / 100;
+      r.tramos.push({ desde: puntos[j], hasta: puntos[j + 1], dias: t.dias, pct: pctM, base, interes });
+      r.filas.push(...t.filas);
+      (t.faltan || []).forEach(f => { if (!faltan.includes(f)) faltan.push(f); });
+      aprox = aprox || !!t.aprox;
+      pctTasa += pct; dias += t.dias; base += interes;
+    }
+    r.dias = dias; r.pctTasa = pctTasa; r.total = base; r.intereses = base - capital; r.pct = r.intereses / capital * 100;
+    if (faltan.length) r.avisos.push(`Sin tasa publicada para ${faltan.join(", ")}: esos días no suman interés.`);
+    if (aprox) r.avisos.push("Art. 552: la tabla publicada es al primer día de cada mes. Con fechas que no son día 1, el resultado es aproximado (puede diferir unas centésimas de la calculadora oficial).");
     return r;
   }
 
   function render() {
     $("capital").value = st.capital; $("desde").value = st.desde; $("hasta").value = st.hasta;
     $("tasa").value = st.tasa; $("pactada").value = st.pactada;
+    $("mult").value = st.mult; $("capitaliza").value = st.capitaliza; $("fechaCap").value = st.fechaCap;
+    $("campoFechaCap").classList.toggle("oculto", st.capitaliza !== "F");
     $("caratula").value = st.caratula; $("expte").value = st.expte; $("organismo").value = st.organismo;
     $("campoPactada").classList.toggle("oculto", st.tasa !== "X");
 
@@ -343,29 +408,47 @@
       $("res").innerHTML =
         `<div class="grande">Intereses: <b>${fPesos(r.intereses)}</b></div>
          <div class="total">Capital con intereses: ${fPesos(r.total)}</div>
-         <div class="estado">${fPct(r.pct)} · ${r.dias} días · ${NOMBRES[r.tasa]} · del ${fFecha(r.ini)} al ${fFecha(r.fin)}</div>
+         <div class="estado">${fPct(r.pct)} · ${r.dias} días · ${descTasa(r)} · del ${fFecha(r.ini)} al ${fFecha(r.fin)}</div>
          ${r.avisos.map(a => `<div class="alerta">${a}</div>`).join("")}`;
       $("detalle").classList.remove("oculto");
       let filas;
       if (r.tasa === "B") {
-        filas = `<tr><td>${r.filas[0].periodo}</td><td>${r.dias}</td><td>${r.filas[0].bcra.map(x => ((x - 1) * 100).toLocaleString("es-AR", { maximumFractionDigits: 3, minimumFractionDigits: 3 })).join(" → ")}</td><td>${fPct(r.pct, 4)}</td></tr>`;
+        filas = r.filas.map(f => `<tr><td>${f.periodo}</td><td>${f.dias}</td><td>${f.bcra.map(x => ((x - 1) * 100).toLocaleString("es-AR", { maximumFractionDigits: 3, minimumFractionDigits: 3 })).join(" → ")}</td><td>${fPct(f.aplicado, 4)}</td></tr>`).join("");
       } else if (r.tasa === "X") {
-        filas = `<tr><td>${r.filas[0].periodo}</td><td>${r.dias}</td><td>${fPct(r.filas[0].tasa)} anual</td><td>${fPct(r.pct, 4)}</td></tr>`;
+        filas = r.filas.map(f => `<tr><td>${f.periodo}</td><td>${f.dias}</td><td>${fPct(f.tasa)} anual</td><td>${fPct(f.aplicado, 4)}</td></tr>`).join("");
       } else {
         filas = r.filas.map(f => `<tr><td>${f.periodo}${f.completo ? "" : " *"}</td><td>${f.dias}</td><td>${f.tasa == null ? "s/d" : fPct(f.tasa)}</td><td>${fPct(f.aplicado, 4)}</td></tr>`).join("");
       }
       const col3 = r.tasa === "B" ? "Acumulada BCRA" : "Tasa mensual";
+      const xm = r.mult !== 1 ? `<tr><td>× ${fNum(r.mult)}</td><td></td><td></td><td>${fPct(r.pctTasa * r.mult, 4)}</td></tr>` : "";
+      let capTabla = "";
+      if (r.cap) {
+        capTabla = `<h3 class="sub">Capitalización ${NOMBRES_CAP[st.capitaliza]}</h3>
+          <table class="cap"><thead><tr><th>Tramo</th><th>Días</th><th>Capital base</th><th>%</th><th>Interés</th></tr></thead>
+          <tbody>${r.tramos.map(x => `<tr><td>${fFecha(x.desde)}<br>${fFecha(x.hasta)}</td><td>${x.dias}</td><td>${fPesos(x.base)}</td><td>${fPct(x.pct)}</td><td>${fPesos(x.interes)}</td></tr>`).join("")}</tbody>
+          <tfoot><tr><td>Total</td><td>${r.dias}</td><td></td><td>${fPct(r.pct)}</td><td>${fPesos(r.intereses)}</td></tr></tfoot></table>
+          <p class="nota" style="margin-top:.5em">Al final de cada tramo el interés se suma al capital y el tramo siguiente se calcula sobre ese total.</p>`;
+      }
       $("tabla").innerHTML =
         `<table><thead><tr><th>Período</th><th>Días</th><th>${col3}</th><th>Interés</th></tr></thead>
          <tbody>${filas}</tbody>
-         <tfoot><tr><td>Total</td><td>${r.dias}</td><td></td><td>${fPct(r.pct, 4)}</td></tr></tfoot></table>
-         ${r.tasa !== "B" && r.tasa !== "X" && r.filas.some(f => !f.completo) ? `<p class="nota" style="margin-top:.5em">* Mes parcial: tasa del mes ÷ días del mes × días computados.</p>` : ""}`;
+         <tfoot><tr><td>Total tasa</td><td>${r.dias}</td><td></td><td>${fPct(r.pctTasa, 4)}</td></tr>${xm}</tfoot></table>
+         ${r.tasa !== "B" && r.tasa !== "X" && r.filas.some(f => !f.completo) ? `<p class="nota" style="margin-top:.5em">* Mes parcial: tasa del mes ÷ días del mes × días computados.</p>` : ""}
+         ${capTabla}`;
     }
     const cab = [st.caratula && `<div><b>${esc(st.caratula)}</b></div>`, st.expte && `<div>Expte. N° ${esc(st.expte)}</div>`, st.organismo && `<div>${esc(st.organismo)}</div>`].filter(Boolean).join("");
     $("cabecera").innerHTML = cab ? `<div style="font-size:.9em;line-height:1.5;margin-bottom:.4em">${cab}</div>` : "";
-    const al = INFO.online ? `consultadas automáticamente el ${diaHora(INFO.consultado)}` : `copia guardada en la página al ${ACTUALIZADO}`;
-    $("nota").innerHTML = `${DESCRIP[st.tasa]}<br>Tasas del Gabinete Técnico Contable del Poder Judicial de Neuquén, ${al}. Para presentar, verificar con la <a href="https://cintereses.agjusneuquen.gob.ar/" target="_blank" rel="noopener">calculadora oficial</a>.`;
+    const al = INFO.online ? `actualizadas el ${diaHora(INFO.consultado)}` : `copia guardada en la página al ${ACTUALIZADO}`;
+    $("nota").innerHTML = `${DESCRIP[st.tasa]}<br>Tasas oficiales del Gabinete Técnico Contable del Poder Judicial de Neuquén, ${al}. Para presentar, verificar con la <a href="https://cintereses.agjusneuquen.gob.ar/" target="_blank" rel="noopener">calculadora oficial</a>.`;
     pintarAlerta();
+  }
+  const fNum = n => n.toLocaleString("es-AR", { maximumFractionDigits: 4 });
+  function descTasa(r) {
+    let s = NOMBRES[r.tasa];
+    if (r.tasa === "X") s += ` ${fPct(parseNum(st.pactada))} anual`;
+    if (r.mult !== 1) s += ` × ${fNum(r.mult)}`;
+    if (r.cap) s += ` · capitalización ${NOMBRES_CAP[st.capitaliza]}`;
+    return s;
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -375,15 +458,15 @@
     if (st.expte) lineas.push(`Expte. N° ${st.expte}`);
     lineas.push(`Capital: ${fPesos(r.capital)}`);
     lineas.push(`Período: ${fFecha(r.ini)} al ${fFecha(r.fin)} (${r.dias} días)`);
-    lineas.push(`Tasa: ${NOMBRES[r.tasa]}${r.tasa === "X" ? ` ${fPct(parseNum(st.pactada))} anual` : ""}`);
+    lineas.push(`Tasa: ${descTasa(r)}`);
     lineas.push(`Interés: ${fPct(r.pct)} = ${fPesos(r.intereses)}`);
     lineas.push(`Capital con intereses: ${fPesos(r.total)}`);
     return lineas.join("\n");
   }
 
   const avisar = t => { $("aviso").textContent = t; clearTimeout(avisar.t); avisar.t = setTimeout(() => $("aviso").textContent = "", 2500); };
-  ["capital", "desde", "hasta", "tasa", "pactada", "caratula", "expte", "organismo"].forEach(id => {
-    $(id).addEventListener(id === "tasa" || id === "desde" || id === "hasta" ? "change" : "input", e => { st[id] = e.target.value; guardar(); render(); });
+  ["capital", "desde", "hasta", "tasa", "pactada", "mult", "capitaliza", "fechaCap", "caratula", "expte", "organismo"].forEach(id => {
+    $(id).addEventListener(["tasa", "desde", "hasta", "capitaliza", "fechaCap"].includes(id) ? "change" : "input", e => { st[id] = e.target.value; guardar(); render(); });
   });
   $("capital").addEventListener("blur", () => {
     const n = parseNum(st.capital);
@@ -396,7 +479,7 @@
   });
   $("imprimir").addEventListener("click", () => { $("detalle").open = true; window.print(); });
   $("limpiar").addEventListener("click", () => {
-    st = { capital: "", desde: "", hasta: "", tasa: st.tasa, pactada: "", caratula: "", expte: "", organismo: "" };
+    st = { capital: "", desde: "", hasta: "", tasa: st.tasa, pactada: "", mult: "", capitaliza: "N", fechaCap: "", caratula: "", expte: "", organismo: "" };
     guardar(); render();
   });
 
@@ -444,7 +527,7 @@
     pintarLogo(); avisar("Logo quitado.");
   });
 
-  // Tasas actualizadas: tasas.json lo genera una tarea diaria de GitHub (Actions › Actualizar tasas).
+  // tasas.json lo genera la tarea de GitHub «Actualizar tasas» (se corre con el botón).
   let INFO = { online: false };
   const ACCION = "https://github.com/marianoschz-code/reloj/actions/workflows/actualizar-tasas.yml";
   const diaHora = s => { const m = /^(\S+) (\S+)$/.exec(s || ""); return m ? `${m[1]} a las ${m[2]} h` : (s || ""); };
@@ -457,7 +540,7 @@
       msg = `No se pudo consultar las tasas el ${diaHora(INFO.error.fecha)}. Se están usando las tasas consultadas el ${diaHora(INFO.consultado)}. <a href="${ACCION}" target="_blank" rel="noopener">Revisar</a>`;
     } else if (INFO.online) {
       const f = aFecha(INFO.consultado), dias = f == null ? 0 : Math.floor((Date.now() - f) / DIA);
-      if (dias > 3) msg = `Las tasas no se actualizan desde el ${diaHora(INFO.consultado)} (hace ${dias} días). <a href="${ACCION}" target="_blank" rel="noopener">Revisar</a>`;
+      if (dias > 31) msg = `Las tasas no se actualizan desde el ${diaHora(INFO.consultado)} (hace ${dias} días). Tocá «Actualizar tasas».`;
     }
     $("alertaTasas").innerHTML = msg;
     $("alertaTasas").hidden = !msg;
@@ -473,6 +556,20 @@
     } catch (e) { INFO = { online: false, leido: true }; /* queda la copia guardada en la página */ }
     render();
   }
+
+  let sondeo = null;
+  const marca = () => (INFO.consultado || "") + "|" + (INFO.error ? INFO.error.fecha : "");
+  $("actualizar").addEventListener("click", () => {
+    window.open(ACCION, "_blank", "noopener");
+    const antes = marca(); let n = 0;
+    $("estadoAct").textContent = "Se abrió GitHub en otra pestaña: tocá «Run workflow» y otra vez el botón verde «Run workflow». Esta página se actualiza sola en uno o dos minutos.";
+    clearInterval(sondeo);
+    sondeo = setInterval(async () => {
+      n++; await cargarTasas();
+      if (marca() !== antes) { clearInterval(sondeo); $("estadoAct").textContent = INFO.error ? "" : `Listo: tasas actualizadas el ${diaHora(INFO.consultado)}.`; }
+      else if (n >= 30) { clearInterval(sondeo); $("estadoAct").textContent = "Todavía no llegó la actualización. Si ya la corriste en GitHub, recargá la página en un rato."; }
+    }, 10000);
+  });
 
   pintarLogo();
   render();
